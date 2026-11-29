@@ -1,43 +1,49 @@
 ﻿@page "/"
 @rendermode InteractiveServer
 @using BlazorApp.Models
+@using Microsoft.JSInterop
+@using System.Globalization
+@using System.Text.Json
+@inject IJSRuntime JS
+@inject IHttpClientFactory HttpClients
 
 <PageTitle>Home - Denmark Weather</PageTitle>
 
 <div class="home-page">
 
-    @* Time of day preview controls *@
-    <div class="time-preview">
-        <span>Preview time: @currentCity.TimeOfDay</span>
-
-        @foreach (var time in new[] { "morning", "day", "evening", "night" })
-        {
-            <button type="button"
-                    class="time-btn @(currentCity.TimeOfDay == time ? "selected" : "")"
-                    @onclick="() => ChangeTime(time)">
-                @time
-            </button>
-        }
-    </div>
-
     @* Main weather card *@
     <section class="weather-scene @currentCity.Theme @currentCity.TimeOfDay @currentCity.WeatherType">
 
-        <div class="scene-overlay time-layer"></div>
-        <div class="scene-overlay weather-layer"></div>
-
         <div class="weather-content">
-            <span class="location-label">📍 Current Location</span>
-            <h1>@currentCity.CityName</h1>
-            <p class="main-temperature">
-                @currentCity.TemperatureCelsius°C
-            </p>
-            <p class="weather-description">
-                @currentCity.WeatherType
-            </p>
+            <span class="location-label">
+                📍 Current Location
+            </span>
+
+            <div class="location-main-row">
+                <h1>@currentCity.CityName</h1>
+                <span class="main-temperature">
+                    @if (locationLoading)
+                    {
+                        <span>Loading...</span>
+                    }
+                    else if (locationMessage is not null)
+                    {
+                        <span>--°C</span>
+                    }
+                    else
+                    {
+                        <span>@currentCity.TemperatureCelsius°C</span>
+                    }
+                </span>
+            </div>
         </div>
 
     </section>
+
+    @if (locationMessage is not null)
+{
+    <p role="status">@locationMessage</p>
+}
 
     @* Nearby cities *@
     <section class="nearby-section">
@@ -74,16 +80,22 @@
 </div>
 
 
+
 @code {
+    // Current location weather
     private CityWeatherCard currentCity = new()
     {
-        CityName = "DTU Ballerup",
-        TemperatureCelsius = 12,
+        CityName = "Locating...",
+        TemperatureCelsius = 0,
         WeatherType = "cloudy",
         TimeOfDay = "day",
         Theme = "dtu-ballerup"
     };
 
+    private bool locationLoading = true;
+    private string? locationMessage;
+
+    // Nearby Cities - demo data for now
     private readonly List<CityWeatherCard> nearbyCities =
     [
         new()
@@ -112,10 +124,92 @@
         }
     ];
 
-
-    private void ChangeTime(string time)
+    private sealed class BrowserPosition
     {
-        currentCity.TimeOfDay = time;
+        public double Latitude { get; set; }
+        public double Longitude { get; set; }
     }
 
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender)
+            return;
+
+        try
+        {
+            // Ask browser for user's location
+            var position = await JS.InvokeAsync<BrowserPosition>(
+                "vejrville.getLocation");
+
+            // Fetch real weather from Open-Meteo
+            await LoadCurrentWeatherAsync(
+                position.Latitude,
+                position.Longitude);
+        }
+        catch (JSException)
+        {
+            locationMessage =
+                "Location unavailable. Please enable location access.";
+        }
+        catch (HttpRequestException)
+        {
+            locationMessage = "Unable to load current weather.";
+        }
+        catch (JsonException)
+        {
+            locationMessage = "Invalid weather data received.";
+        }
+        catch (Exception)
+        {
+            locationMessage = "Something went wrong while loading weather.";
+        }
+        finally
+        {
+            locationLoading = false;
+            await InvokeAsync(StateHasChanged);
+        }
+    }
+
+    private async Task LoadCurrentWeatherAsync(
+        double latitude, double longitude)
+    {
+        var lat = latitude.ToString(CultureInfo.InvariantCulture);
+        var lon = longitude.ToString(CultureInfo.InvariantCulture);
+
+        var url =
+            $"https://api.open-meteo.com/v1/forecast" +
+            $"?latitude={lat}&longitude={lon}" +
+            "&current=temperature_2m,weather_code" +
+            "&timezone=auto";
+
+        using var client = HttpClients.CreateClient();
+        using var response = await client.GetAsync(url);
+
+        response.EnsureSuccessStatusCode();
+
+        using var stream = await response.Content.ReadAsStreamAsync();
+        using var json = await JsonDocument.ParseAsync(stream);
+
+        var current = json.RootElement.GetProperty("current");
+
+        var temperature =
+            current.GetProperty("temperature_2m").GetDouble();
+
+        var weatherCode =
+            current.GetProperty("weather_code").GetInt32();
+
+        currentCity.CityName = "Your location";
+        currentCity.TemperatureCelsius =
+            (int)Math.Round(temperature);
+
+        currentCity.WeatherType = weatherCode switch
+        {
+            0 or 1 => "sunny",
+            2 or 3 => "cloudy",
+            51 or 53 or 55 or 61 or 63 or 65
+                or 80 or 81 or 82 => "rain",
+            71 or 73 or 75 or 77 or 85 or 86 => "snow",
+            _ => "cloudy"
+        };
+    }
 }

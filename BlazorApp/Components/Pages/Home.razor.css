@@ -1,159 +1,18 @@
 
+/* ===== Home Page Layout ===== */
+
 .home-page {
     width: 100%;
     max-width: 1400px;
     margin: 0 auto;
-    padding: 8px 0 24px;
+    padding: 8px 0 12px;
+    box-sizing: border-box;
 
     display: flex;
     flex-direction: column;
-    gap: 24px;
-}
+    gap: 20px;
 
-/* Pixel weather card */
-
-
-/* ===== Main Pixel Weather Card ===== */
-
-.weather-scene {
-    position: relative;
-    overflow: hidden;
-
-    min-height: 320px;
-    padding: 24px;
-
-    border: 4px solid #263a59;
-    border-radius: 4px;
-    box-shadow: 8px 8px 0 #263a59;
-
-    background-color: #87ceeb;
-    color: #ffffff;
-
-    isolation: isolate;
-}
-
-/* ===== Dynamic Time Filters ===== */
-
-
-/* Morning - warm sunrise */
-.weather-scene.morning .time-layer {
-    background: linear-gradient(
-        120deg,
-        rgba(255, 158, 126, 0.36) 0%,
-        rgba(255, 204, 160, 0.28) 45%,
-        rgba(255, 231, 195, 0.12) 100%
-    );
-}
-
-/* Day - bright and natural */
-.weather-scene.day .time-layer {
-    background: rgba(255, 245, 210, 0.04);
-}
-
-/* Evening - golden sunset */
-.weather-scene.evening .time-layer {
-    background: linear-gradient(
-        120deg,
-        rgba(245, 137, 75, 0.42),
-        rgba(139, 81, 154, 0.3)
-    );
-}
-
-/* Night - cool blue darkness */
-.weather-scene.night .time-layer {
-    background: linear-gradient(
-        180deg,
-        rgba(22, 52, 128, 0.76) 0%,
-        rgba(16, 40, 105, 0.66) 50%,
-        rgba(10, 24, 70, 0.62) 100%
-    );
-}
-
-.weather-scene.night.cloudy .weather-layer {
-    background: rgba(70, 95, 150, 0.24);
-}
-
-.weather-scene h2,
-.weather-scene p {
-    position: relative;
-    z-index: 4;
-}
-
-
-/* ===== Scene Layers ===== */
-
-.scene-overlay {
-    position: absolute;
-    inset: 0;
-    pointer-events: none;
-}
-
-.time-layer {
-    z-index: 1;
-    transition: opacity 0.5s ease;
-}
-
-.weather-layer {
-    z-index: 3;
-}
-
-
-.weather-scene.cloudy .weather-layer {
-    background: rgba(95, 110, 130, 0.25);
-}
-
-.weather-scene.sunny .weather-layer {
-    background: rgba(255, 225, 110, 0.12);
-}
-
-.weather-scene.rain .weather-layer {
-    background:
-        repeating-linear-gradient(
-            110deg,
-            transparent 0 12px,
-            rgba(220, 240, 255, 0.6) 13px 15px,
-            transparent 16px 30px
-        );
-    opacity: 0.5;
-    animation: rain-fall 0.5s linear infinite;
-}
-
-.weather-scene.snow .weather-layer {
-    background-image:
-        radial-gradient(white 2px, transparent 3px);
-    background-size: 28px 28px;
-    animation: snow-fall 6s linear infinite;
-}
-
-.weather-scene.windy .weather-layer {
-    background:
-        repeating-linear-gradient(
-            0deg,
-            transparent 0 35px,
-            rgba(255,255,255,0.3) 36px 38px
-        );
-    animation: wind-move 2s linear infinite;
-}
-
-@keyframes rain-fall {
-    from { background-position: 0 0; }
-    to { background-position: -30px 60px; }
-}
-
-@keyframes snow-fall {
-    from { background-position: 0 0; }
-    to { background-position: 20px 100px; }
-}
-
-@keyframes wind-move {
-    from { background-position: 0 0; }
-    to { background-position: 100px 0; }
-}
-
-@media (prefers-reduced-motion: reduce) {
-    .weather-layer {
-        animation: none !important;
-    }
+    min-height: 100%;
 }
 
 @media (max-width: 700px) {
@@ -162,7 +21,7 @@
     }
 
     .weather-scene {
-        min-height: 260px;
+        height: clamp(200px, 30vh, 300px);
         padding: 16px;
     }
 }
@@ -170,10 +29,42 @@
 
 /* Main weather information */
 
-.weather-content {
+.weather-scene {
     position: relative;
-    z-index: 4;
-    max-width: 340px;
+    overflow: hidden;
+
+    height: 300px;
+    min-height: 300px;
+    flex-shrink: 0;
+
+    padding: 24px;
+    box-sizing: border-box;
+
+    border: 4px solid #263a59;
+    border-radius: 4px;
+    box-shadow: 8px 8px 0 #263a59;
+
+    background-color: #87ceeb;
+    color: #ffffff;
+    isolation: isolate;
+}
+
+/* Subtle dark gradient behind weather text */
+.weather-scene::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+
+    background: linear-gradient(
+        90deg,
+        rgba(24, 39, 63, 0.65) 0%,
+        rgba(24, 39, 63, 0.40) 22%,
+        rgba(24, 39, 63, 0.10) 45%,
+        transparent 60%
+    );
+
+    z-index: 1;
+    pointer-events: none;
 }
 
 .location-label,
@@ -182,21 +73,6 @@
 .weather-description {
     position: relative;
     z-index: 3;
-}
-
-.weather-scene::before {
-    content: "";
-    position: absolute;
-    inset: 0;
-    background: linear-gradient(
-        90deg,
-        rgba(24, 39, 63, 0.55) 0%,
-        rgba(24, 39, 63, 0.35) 38%,
-        rgba(24, 39, 63, 0.12) 65%,
-        rgba(24, 39, 63, 0.05) 100%
-    );
-    z-index: 2;
-    pointer-events: none;
 }
 
 .location-label {
@@ -223,10 +99,6 @@
 
 /* Nearby cities */
 
-.nearby-section {
-    margin-top: 10px;
-}
-
 .section-heading {
     display: flex;
     align-items: center;
@@ -236,70 +108,111 @@
 }
 
 .section-heading h2 {
-    font-size: 1.5rem;
+    font-family: 'PixelPurl', 'Nunito Sans', sans-serif;
+    font-size: 36px;
+    font-weight: normal;
+    line-height: 1.2;
     margin: 0;
+    color: #52766f;
 }
 
 .section-heading span {
     color: #64748b;
 }
 
+
+/* ===== Nearby Cities ===== */
+
+.nearby-section {
+    flex: 1;
+    min-height: 0;
+    margin: 0;
+
+    display: flex;
+    flex-direction: column;
+}
+
+/* ===== Three City Cards ===== */
+
 .nearby-grid {
+    flex: 1;
+    min-height: 0;
+
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 20px;
+    align-items: stretch;
 }
 
+/* Retro card frame */
 .nearby-card {
-    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+
+    height: 100%;
+    min-height: 0;
+
+    background: #f6f4ed;
     border: 3px solid #263a59;
     border-radius: 4px;
-    background: #ffffff;
     box-shadow: 5px 5px 0 #263a59;
+    overflow: hidden;
 }
 
 .city-scene {
     position: relative;
-    height: 130px;
+    height: 290px;
+    flex-shrink: 0;
     overflow: hidden;
     background: linear-gradient(#6dbbed, #bce8ff);
 }
 
-.city-scene::before {
-    content: "";
-    position: absolute;
-    inset: 0;
-    background: linear-gradient(
-        to top,
-        rgba(20, 30, 48, 0.22),
-        rgba(20, 30, 48, 0.04)
-    );
-    z-index: 1;
-    pointer-events: none;
-}
-
-.nearby-card.cloudy .city-scene {
-    filter: saturate(0.65);
-}
-
 .city-info {
-    padding: 16px;
+    flex: 1;
+    display: grid;
+    grid-template-columns: 1fr auto;
+    grid-template-rows: auto auto;
+    gap: 6px 18px;
+
+    align-content: center;
+    padding: 16px 18px;
+    background-color: #f6f4ed;
+    box-sizing: border-box;
 }
 
 .city-info h3 {
-    font-size: 1.15rem;
+    grid-column: 1;
+    grid-row: 1;
     margin: 0;
+    font-family: 'PixelPurl', 'Nunito Sans', sans-serif;
+    font-size: 30px;
+    font-weight: normal;
+    line-height: 1.2;
+    color: #52766f;
+    align-self: start;
 }
 
 .city-temperature {
-    font-size: 2rem;
-    font-weight: bold;
-    margin: 10px 0;
+    grid-column: 2;
+    grid-row: 1;
+    margin: 0;
+    font-size: 30px;
+    font-weight: 700;
+    line-height: 1.1;
+    color: #263f47;
+    justify-self: end;
+    text-align: right;
 }
 
 .city-info span {
+    grid-column: 2;
+    grid-row: 2;
+    margin: 0;
+    font-size: 14px;
     color: #64748b;
     text-transform: capitalize;
+    justify-self: end;
+    text-align: right;
 }
 
 /* ===== City themes ===== */
@@ -366,6 +279,8 @@
     cursor: not-allowed;
 }
 
+/* ===== Responsive Design ===== */
+
 @media (max-width: 700px) {
     .nearby-grid {
         grid-template-columns: 1fr;
@@ -379,4 +294,61 @@
     .search-container {
         flex-direction: column;
     }
+}
+
+@media (max-width: 900px) {
+    .nearby-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .nearby-card {
+        height: auto;
+        min-height: 240px;
+    }
+}
+
+/* ===== Compact Weather Text ===== */
+
+.weather-content {
+    position: relative;
+    z-index: 2;
+
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+
+    max-width: none;
+    padding: 20px 24px;
+
+    color: #ffffff;
+    text-shadow: 1px 2px 3px rgba(0, 0, 0, 0.75);
+}
+
+.location-label {
+    font-size: 13px;
+    font-weight: 600;
+    margin: 0;
+}
+
+.location-main-row {
+    display: flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: 16px;
+}
+
+.location-main-row h1 {
+    font-family: 'PixelPurl', 'Nunito Sans', sans-serif;
+    font-size: clamp(30px, 3vw, 42px);
+    font-weight: normal;
+    line-height: 1.4;
+    margin: 0;
+}
+
+.location-main-row .main-temperature {
+    font-size: clamp(26px, 3vw, 38px);
+    font-weight: 700;
+    line-height: 1;
+    margin: 0;
 }
