@@ -1,17 +1,18 @@
 @using System.Globalization
 @using BlazorApp.Accounts
+@using BlazorApp.Services
 @inject IHttpClientFactory HttpClients
 @implements IDisposable
 
 @if (loading)
 {
-    <p role="status">Henter vejrdata...</p>
+    <p role="status">Getting Weather Data...</p>
 }
 else if (error is not null)
 {
     <div class="alert alert-warning" role="alert">
         @error
-        <button class="btn btn-outline-secondary btn-sm ms-2" @onclick="LoadAsync">Prøv igen</button>
+        <button class="btn btn-outline-secondary btn-sm ms-2" @onclick="LoadAsync">Try Again</button>
     </div>
 }
 else
@@ -20,7 +21,7 @@ else
     {
         <div class="card mb-3">
             <div class="card-body">
-                <h4 class="h5">Aktuel temperatur</h4>
+                <h4 class="h5">Actual Weather</h4>
                 <div class="d-flex align-items-center gap-3 flex-wrap">
                     <strong class="fs-1">@current.Temperature.ToString("F1", Danish) °C</strong>
                     <span class="fs-5">@WeatherCodes.ToDanish(current.WeatherCode)</span>

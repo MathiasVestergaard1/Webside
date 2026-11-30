@@ -8,5 +8,5 @@ public class CityWeatherCard
     public string WeatherType { get; set; } = "";
     public string TimeOfDay { get; set; } = "";
     public string Theme { get; set; } = "default-city";
-    public string ImagePath { get; set; } = "/images/default-city-pixel.png";
+    public string ImagePath { get; set; } = "/images/default1.webp";
 }

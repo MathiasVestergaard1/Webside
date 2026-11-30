@@ -1,6 +1,7 @@
 ﻿@page "/"
 @rendermode InteractiveServer
 @using BlazorApp.Models
+@using BlazorApp.Services
 @using Microsoft.JSInterop
 @using System.Globalization
 @using System.Text.Json
@@ -90,7 +91,7 @@
         TemperatureCelsius = 0,
         WeatherType = "cloudy",
         TimeOfDay = "day",
-        ImagePath = "/images/default-city-pixel.png"
+        ImagePath = "/images/default1.webp"
     };
 
     private bool locationLoading = true;
@@ -143,12 +144,12 @@
                 "vejrville.getLocation");
 
             Console.WriteLine("GPS received successfully");
-            
+
             // Select the 3 nearest cities based on GPS
             SelectNearbyCities(
                 position.Latitude,
                 position.Longitude);
-            
+
             Console.WriteLine("Nearby cities selected successfully");
 
             // Load current location weather
@@ -160,7 +161,7 @@
             await LoadCityNameAsync(
                 position.Latitude,
                 position.Longitude);
-            
+
         }
         catch (JSException)
         {
@@ -267,7 +268,7 @@
             currentCity.CityName = string.IsNullOrWhiteSpace(city)
                 ? "Your location"
                 : city;
-                currentCity.ImagePath = GetCityImage(currentCity.CityName);
+                currentCity.ImagePath = CityImageService.GetImage(currentCity.CityName);
         }
         catch (Exception ex)
         {
@@ -343,13 +344,13 @@
 
     private readonly (string Name, double Lat, double Lon, string ImagePath)[] cityCatalog =
     {
-        ("Solrød Strand", 55.53285, 12.22227, "/images/default-city-pixel.png"),
-        ("Greve", 55.58333, 12.30000, "/images/default-city-pixel.png"),
-        ("Køge", 55.45802, 12.18214, "/images/default-city-pixel.png"),
-        ("Roskilde", 55.64152, 12.08035, "/images/default-city-pixel.png"),
-        ("Herlev", 55.72366, 12.43998, "/images/default-city-pixel.png"),
-        ("Copenhagen", 55.6761, 12.5683, "/images/copenhagen-pixel.png"),
-        ("Kongens Lyngby", 55.77044, 12.50378, "/images/dtu-lyngby-pixel.png")
+        ("Solrød Strand", 55.53285, 12.22227, "/images/solrod.webp"),
+        ("Greve", 55.58333, 12.30000, "/images/danmark-lilleby2.webp"),
+        ("Køge", 55.45802, 12.18214, "/images/danmark-lilleby.webp"),
+        ("Roskilde", 55.64152, 12.08035, "/images/roskilde.webp"),
+        ("Herlev", 55.72366, 12.43998, "/images/default1.webp"),
+        ("Copenhagen", 55.6761, 12.5683, "/images/copenhagen.webp"),
+        ("Kongens Lyngby", 55.77044, 12.50378, "/images/dtu-lyngby.webp")
     };
 
     private void SelectNearbyCities(double userLat, double userLon)
@@ -378,7 +379,7 @@
                 TemperatureCelsius = 0,
                 WeatherType = "cloudy",
                 TimeOfDay = "day",
-                ImagePath = item.City.ImagePath
+                ImagePath = CityImageService.GetImage(item.City.Name)
             });
 
             nearbyCoordinates.Add((item.City.Lat, item.City.Lon));
@@ -407,15 +408,26 @@
     }
 
     //Image is selected based on the city name.
+    private static string NormalizeCityName(string name)
+    {
+        return name.Trim()
+            .ToLowerInvariant()
+            .Replace("ø", "o")
+            .Replace("æ", "ae")
+            .Replace("å", "a");
+    }
+
     private string GetCityImage(string cityName)
     {
+        var normalizedName = NormalizeCityName(cityName);
+
         var city = cityCatalog.FirstOrDefault(c =>
-            string.Equals(c.Name, cityName,
-                StringComparison.OrdinalIgnoreCase));
+            NormalizeCityName(c.Name) == normalizedName);
 
         return !string.IsNullOrWhiteSpace(city.ImagePath)
             ? city.ImagePath
-            : "/images/default-city-pixel.png";
+            : "/images/default1.webp";
     }
+
 
 }
