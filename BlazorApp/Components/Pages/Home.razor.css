@@ -184,7 +184,10 @@
     grid-column: 1;
     grid-row: 1;
     margin: 0;
-    font-family: 'PixelPurl', 'Nunito Sans', sans-serif;
+    .city-info h3 {
+    font-family: 'Nunito Sans', sans-serif;
+    font-weight: 800;
+    }
     font-size: 30px;
     font-weight: normal;
     line-height: 1.2;
@@ -216,6 +219,18 @@
 }
 
 /* ===== City themes ===== */
+
+.weather-scene {
+    background-size: cover;
+    background-position: center;
+    background-repeat: no-repeat;
+}
+
+.nearby-card .city-scene {
+    background-size: cover;
+    background-position: center;
+    background-repeat: no-repeat;
+}
 
 .weather-scene.dtu-ballerup {
     background-image: url('/images/dtu-ballerup-pixel.png');
@@ -339,7 +354,7 @@
 }
 
 .location-main-row h1 {
-    font-family: 'PixelPurl', 'Nunito Sans', sans-serif;
+    font-family: 'Nunito Sans', sans-serif;
     font-size: clamp(30px, 3vw, 42px);
     font-weight: normal;
     line-height: 1.4;
