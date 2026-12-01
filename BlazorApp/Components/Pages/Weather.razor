@@ -83,6 +83,8 @@
     </div>
 }
 
+            <BlazorApp.Components.Pages.Account.FavoriteButton @key="location" Location="location" />
+
             <div class="table-responsive">
                 <table class="table">
                     <thead>
@@ -210,6 +212,12 @@ else if (temperatures is not null && temperatures.Count > 0)
     private static readonly CultureInfo daCulture = new("da-DK");
 
     // City and postal-code search.
+    [SupplyParameterFromQuery(Name = "place")] public string? FavoriteName { get; set; }
+    [SupplyParameterFromQuery(Name = "lat")] public double? FavoriteLatitude { get; set; }
+    [SupplyParameterFromQuery(Name = "lon")] public double? FavoriteLongitude { get; set; }
+    [SupplyParameterFromQuery(Name = "country")] public string? FavoriteCountry { get; set; }
+    [SupplyParameterFromQuery(Name = "region")] public string? FavoriteRegion { get; set; }
+    private bool useFavorite;
     private string searchText = "";
     private string? errorMessage;
     private GeocodingResult? location;
@@ -241,6 +249,16 @@ else if (temperatures is not null && temperatures.Count > 0)
     protected override async Task OnInitializedAsync()
     {
         await LoadPostalCodesAsync();
+    }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (!string.IsNullOrWhiteSpace(FavoriteName) && FavoriteLatitude is >= -90 and <= 90 && FavoriteLongitude is >= -180 and <= 180)
+        {
+            searchText = FavoriteName;
+            useFavorite = true;
+            await SearchAsync();
+        }
     }
 
     private async Task LoadPostalCodesAsync()
@@ -302,7 +320,18 @@ else if (temperatures is not null && temperatures.Count > 0)
 
         try
         {
-            var result = await OpenMeteo.SearchAsync(query, postalCodes);
+            WeatherSearchResult result;
+
+            if (useFavorite)
+            {
+                useFavorite = false;
+                var place = new GeocodingResult { Name = FavoriteName!, Latitude = FavoriteLatitude!.Value, Longitude = FavoriteLongitude!.Value, Country = FavoriteCountry, Region = FavoriteRegion };
+                result = await OpenMeteo.SearchPlaceAsync(place);
+            }
+            else
+            {
+                result = await OpenMeteo.SearchAsync(query, postalCodes);
+            }
 
             errorMessage = result.ErrorMessage;
             location = result.Location;

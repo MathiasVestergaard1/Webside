@@ -47,6 +47,20 @@ public class OpenMeteoServiceTests
         };
 
     [Fact]
+    public async Task SearchPlace_KnownPlace_SkipsGeocoding_AndReturnsForecast()
+    {
+        var (service, handler) = CreateService(r => Route(r));
+        var place = new GeocodingResult { Name = "Aarhus", Latitude = 56.15, Longitude = 10.21 };
+
+        var result = await service.SearchPlaceAsync(place);
+
+        Assert.Null(result.ErrorMessage);
+        Assert.Same(place, result.Location);
+        Assert.Equal(2, result.Forecasts!.Count);
+        Assert.Equal("api.open-meteo.com", Assert.Single(handler.Requests).RequestUri!.Host);
+    }
+
+    [Fact]
     public async Task Search_PostalCode_UsesLocalFile_AndSkipsGeocoding()
     {
         var (service, handler) = CreateService(r => Route(r));

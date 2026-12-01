@@ -39,28 +39,45 @@ namespace BlazorApp.Components.API
                     }
                 }
 
-                var forecast = await GetForecastAsync(place.Latitude, place.Longitude);
-                var days = ToDayForecasts(forecast?.Daily);
-                if (days is null)
-                {
-                    return WeatherSearchResult.Error("Vejrdata kunne ikke hentes.");
-                }
-
-                return new WeatherSearchResult(place, forecast?.Current, days, null);
+                return await ForecastForAsync(place);
             }
-            catch (HttpRequestException)
+            catch (Exception ex)
             {
-                return WeatherSearchResult.Error("Der var et problem med at kontakte vejrtjenesten. Prøv igen senere.");
-            }
-            catch (JsonException)
-            {
-                return WeatherSearchResult.Error("Vejrtjenesten returnerede ugyldige data.");
-            }
-            catch (Exception)
-            {
-                return WeatherSearchResult.Error("Der opstod en uventet fejl under søgningen.");
+                return ToErrorResult(ex);
             }
         }
+
+        // Fetches the forecast for an already known place, e.g. a saved favorite.
+        public async Task<WeatherSearchResult> SearchPlaceAsync(GeocodingResult place)
+        {
+            try
+            {
+                return await ForecastForAsync(place);
+            }
+            catch (Exception ex)
+            {
+                return ToErrorResult(ex);
+            }
+        }
+
+        private async Task<WeatherSearchResult> ForecastForAsync(GeocodingResult place)
+        {
+            var forecast = await GetForecastAsync(place.Latitude, place.Longitude);
+            var days = ToDayForecasts(forecast?.Daily);
+            if (days is null)
+            {
+                return WeatherSearchResult.Error("Vejrdata kunne ikke hentes.");
+            }
+
+            return new WeatherSearchResult(place, forecast?.Current, days, null);
+        }
+
+        private static WeatherSearchResult ToErrorResult(Exception ex) => ex switch
+        {
+            HttpRequestException => WeatherSearchResult.Error("Der var et problem med at kontakte vejrtjenesten. Prøv igen senere."),
+            JsonException => WeatherSearchResult.Error("Vejrtjenesten returnerede ugyldige data."),
+            _ => WeatherSearchResult.Error("Der opstod en uventet fejl under søgningen.")
+        };
 
         public static bool IsPostalCode(string query) =>
             query.Length == 4 && query.All(char.IsAsciiDigit);

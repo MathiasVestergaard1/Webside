@@ -121,7 +121,7 @@ public sealed partial class AccountEndpointTests : IDisposable
     {
         var response = await RegisterAsync();
 
-        AssertRedirect(response, "/login?registered=true");
+        AssertRedirect(response, "/account?registered=true");
         var user = _users.Users["anna"];
         Assert.Equal("anna@example.com", user.Email);
         Assert.NotEqual(ValidPassword, user.PasswordHash);
@@ -179,7 +179,7 @@ public sealed partial class AccountEndpointTests : IDisposable
         var response = await LoginAsync(username, password);
 
         // Same message either way, so attackers can't tell which usernames exist.
-        AssertRedirect(response, "/login?error=credentials");
+        AssertRedirect(response, "/account?error=credentials");
         Assert.Null(AuthCookie(response));
     }
 
@@ -190,7 +190,7 @@ public sealed partial class AccountEndpointTests : IDisposable
 
         var response = await LoginAsync("anna", ValidPassword);
 
-        AssertRedirect(response, "/login?error=database");
+        AssertRedirect(response, "/account?error=database");
     }
 
     [Fact]
@@ -201,7 +201,7 @@ public sealed partial class AccountEndpointTests : IDisposable
 
         var response = await test.LoginAsync("anna", ValidPassword);
 
-        AssertRedirect(response, "/login?error=database");
+        AssertRedirect(response, "/account?error=database");
     }
 
     [Fact]
@@ -213,7 +213,7 @@ public sealed partial class AccountEndpointTests : IDisposable
         // The antiforgery token is tied to the logged-in user, so a fresh one is fetched inside PostAsync.
         var response = await PostAsync("logout", []);
 
-        AssertRedirect(response, "/login");
+        AssertRedirect(response, "/");
         var cookie = AuthCookie(response);
         Assert.NotNull(cookie);
         Assert.Contains("expires=Thu, 01 Jan 1970", cookie, StringComparison.OrdinalIgnoreCase);
@@ -225,7 +225,7 @@ public sealed partial class AccountEndpointTests : IDisposable
         SeedUser("anna", ValidPassword);
         for (var i = 0; i < 10; i++)
         {
-            AssertRedirect(await LoginAsync("anna", "wrong password!!"), "/login?error=credentials");
+            AssertRedirect(await LoginAsync("anna", "wrong password!!"), "/account?error=credentials");
         }
 
         // Even the correct password is blocked until the one-minute window has passed.
