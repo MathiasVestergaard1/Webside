@@ -5,9 +5,9 @@ name: .NET
 
 on:
   push:
-    branches: [ "Dev" ]
+    branches: [ "Dev", "Prod" ]
   pull_request:
-    branches: [ "Dev" ]
+    branches: [ "Dev", "Prod" ]
 
 jobs:
   build:
@@ -28,7 +28,6 @@ jobs:
   docker:
     needs: build
     runs-on: ubuntu-latest
-    if: github.ref == 'refs/heads/Dev'
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
@@ -39,10 +38,20 @@ jobs:
           username: ${{ secrets.DOCKER_USERNAME }}
           password: ${{ secrets.DOCKER_PASSWORD }}
 
-      - name: Build and Push Docker Image
+      - name: Build and Push Docker Image DEV
+        if: github.ref == 'refs/heads/Dev'
         uses: docker/build-push-action@v6
         with:
           context: ./BlazorApp/
           file: ./BlazorApp/Dockerfile
           push: true
           tags: ${{ secrets.DOCKER_USERNAME }}/website:dev
+          
+      - name: Build and Push Docker Image PROD
+        if: github.ref == 'refs/heads/Prod'
+        uses: docker/build-push-action@v6
+        with:
+          context: ./BlazorApp/
+          file: ./BlazorApp/Dockerfile
+          push: true
+          tags: ${{ secrets.DOCKER_USERNAME }}/website:prod
