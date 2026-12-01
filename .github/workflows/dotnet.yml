@@ -46,3 +46,8 @@ jobs:
           file: ./BlazorApp/Dockerfile
           push: true
           tags: ${{ secrets.DOCKER_USERNAME }}/website:dev
+
+      - name: Deploy til dev-miljøet (Portainer webhook)
+        env:
+          WEBHOOK_URL: ${{ secrets.PORTAINER_WEBHOOK_DEV }}
+        run: curl -fsS -X POST "$WEBHOOK_URL"
