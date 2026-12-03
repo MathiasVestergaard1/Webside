@@ -1,64 +1,548 @@
 ﻿@page "/weather"
 @attribute [StreamRendering]
+@rendermode InteractiveServer
+@using System.Globalization
+@using System.Text.Json
+@using BlazorApp.Components.API
+@using static BlazorApp.Components.WeatherFormatting
+@inject OpenMeteoService OpenMeteo
+@inject IWebHostEnvironment Environment
+@inject Api Api
+@inject IJSRuntime JS
+@implements IAsyncDisposable
 
 <PageTitle>Weather</PageTitle>
 
-<h1>Weather</h1>
+<h1>Vejret i Danmark</h1>
 
-<p>This component demonstrates showing data.</p>
+<div class="card mb-4">
+    <div class="card-body">
+        <h2 class="h5">Vejrudsigt</h2>
+        <p>Søg efter en by eller et dansk postnummer.</p>
 
-@if (forecasts == null)
+        <div class="d-flex gap-2 mb-3">
+            <input type="text"
+                   class="form-control"
+                   placeholder="Søg efter by eller postnummer..."
+                   @bind="searchText"
+                   @bind:event="oninput"
+                   @onkeydown="HandleKeyDown" />
+
+            <button class="btn btn-primary"
+                    @onclick="SearchAsync"
+                    disabled="@isLoading">
+                Søg
+            </button>
+        </div>
+
+        @if (isLoading)
+        {
+            <p><em>Henter vejrdata...</em></p>
+        }
+        else if (!string.IsNullOrEmpty(errorMessage))
+        {
+            <div class="alert alert-warning">@errorMessage</div>
+        }
+
+        @if (location is not null && forecasts is not null)
+        {
+            <h3>
+                @location.Name
+                <small class="text-muted">
+                    @string.Join(", ", new[] { location.Region, location.Country }
+                        .Where(s => !string.IsNullOrEmpty(s)))
+                </small>
+            </h3>
+
+            @if (currentTemperature.HasValue)
 {
-    <p><em>Loading...</em></p>
-}
-else
-{
-    <table class="table">
-        <thead>
-            <tr>
-                <th>Date</th>
-                <th aria-label="Temperature in Celsius">Temp. (C)</th>
-                <th aria-label="Temperature in Fahrenheit">Temp. (F)</th>
-                <th>Summary</th>
-            </tr>
-        </thead>
-        <tbody>
-            @foreach (var forecast in forecasts)
+    <div class="card mb-4">
+        <div class="card-body">
+            <h4 class="h5">Aktuel temperatur</h4>
+
+            <div class="d-flex align-items-center gap-3">
+                <span style="font-size: 2.5rem; font-weight: bold;">
+                    @currentTemperature.Value.ToString("F1", daCulture) °C
+                </span>
+
+                @if (currentWeatherCode.HasValue)
+                {
+                    <span class="fs-5">
+                        @WeatherCodes.ToDanish(currentWeatherCode.Value)
+                    </span>
+                }
+            </div>
+
+            @if (!string.IsNullOrEmpty(currentWeatherTime))
             {
-                <tr>
-                    <td>@forecast.Date.ToShortDateString()</td>
-                    <td>@forecast.TemperatureC</td>
-                    <td>@forecast.TemperatureF</td>
-                    <td>@forecast.Summary</td>
-                </tr>
+                <small class="text-muted">
+                    Seneste vejrdata: @currentWeatherTime
+                </small>
             }
-        </tbody>
-    </table>
+        </div>
+    </div>
 }
+
+            <BlazorApp.Components.Pages.Account.FavoriteButton @key="location" Location="location" />
+
+            <div class="table-responsive">
+                <table class="table">
+                    <thead>
+                        <tr>
+                            <th>Dato</th>
+                            <th>Gennemsnit</th>
+                            <th>Max</th>
+                            <th>Min</th>
+                            <th>Vind (m/s)</th>
+                            <th>Vejrforhold</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var day in forecasts)
+                        {
+                            <tr>
+                                <td>@day.Date.ToString("dddd d. MMM", daCulture)</td>
+                                <td>@day.TempMean.ToString("F1", daCulture) °C</td>
+                                <td>@day.TempMax.ToString("F1", daCulture) °C</td>
+                                <td>@day.TempMin.ToString("F1", daCulture) °C</td>
+                                <td>@day.WindSpeed.ToString("F1", daCulture)</td>
+                                <td>@day.Condition</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </div>
+</div>
+
+<hr />
+
+<h2>Aktuelle temperaturer i Danmark</h2>
+
+<div class="time-controls d-flex flex-wrap align-items-center gap-2 mb-3">
+    <button class="btn btn-outline-secondary"
+            @onclick="() => ChangeHourAsync(-1)"
+            disabled="@isLoading">
+        &lsaquo; 1 time
+    </button>
+
+    <input class="form-control"
+           style="max-width: 260px"
+           type="datetime-local"
+           step="3600"
+           aria-label="Tidspunkt (dansk tid)"
+           max="@CurrentDanishHour().ToString("yyyy-MM-ddTHH:mm", CultureInfo.InvariantCulture)"
+           @bind="selectedTime"
+           @bind:after="LoadTemperaturesAsync" />
+
+    <button class="btn btn-outline-secondary"
+            @onclick="() => ChangeHourAsync(1)"
+            disabled="@(isLoading || selectedTime >= CurrentDanishHour())">
+        1 time &rsaquo;
+    </button>
+
+    <button class="btn btn-secondary"
+            @onclick="ShowLatestAsync"
+            disabled="@isLoading">
+        Seneste
+    </button>
+
+    @if (isLoading)
+    {
+        <span class="text-muted">Henter data...</span>
+    }
+</div>
+
+@if (!string.IsNullOrEmpty(temperatureErrorMessage))
+{
+    <div class="alert alert-warning">@temperatureErrorMessage</div>
+}
+else if (temperatures is { Count: 0 })
+{
+    <p class="text-muted">Ingen målinger fundet for dette tidspunkt.</p>
+}
+else if (temperatures is not null && temperatures.Count > 0)
+{
+    var mainHour = temperatures
+        .GroupBy(t => t.ObservedFrom)
+        .MaxBy(g => g.Count())!
+        .Key;
+
+    var otherHours = temperatures.Count(t => t.ObservedFrom != mainHour);
+    var start = ToDanishTime(mainHour);
+
+    <p class="measured-at">
+        Målt mellem
+        <strong>@FormatTime(start)</strong> og
+        <strong>@FormatTime(start.AddHours(1))</strong>
+        den @start.ToString("dddd d. MMMM yyyy", daCulture)
+        (dansk tid).
+
+        @if (otherHours > 0)
+        {
+            <span class="text-muted">
+                &middot; @otherHours af @temperatures.Count stationer
+                har målinger fra en tidligere time.
+            </span>
+        }
+    </p>
+}
+
+<div class="form-check my-2">
+    <input class="form-check-input"
+           type="checkbox"
+           id="showStationNames"
+           @bind="showStationNames"
+           @bind:after="UpdateShowNamesAsync" />
+
+    <label class="form-check-label" for="showStationNames">
+        Vis stationsnavne
+    </label>
+</div>
+
+<div class="map-container" @ref="mapElement"></div>
+
+<p class="map-legend">
+    <span class="legend-station"></span>
+    Vejrstation (°C, hold musen over for at se navnet)
+</p>
 
 @code {
-    private WeatherForecast[]? forecasts;
+    private static readonly CultureInfo daCulture = new("da-DK");
+
+    // City and postal-code search.
+    [SupplyParameterFromQuery(Name = "place")] public string? FavoriteName { get; set; }
+    [SupplyParameterFromQuery(Name = "lat")] public double? FavoriteLatitude { get; set; }
+    [SupplyParameterFromQuery(Name = "lon")] public double? FavoriteLongitude { get; set; }
+    [SupplyParameterFromQuery(Name = "country")] public string? FavoriteCountry { get; set; }
+    [SupplyParameterFromQuery(Name = "region")] public string? FavoriteRegion { get; set; }
+    private bool useFavorite;
+    private string searchText = "";
+    private string? errorMessage;
+    private GeocodingResult? location;
+    private List<DayForecast>? forecasts;
+
+    // Current weather
+    private double? currentTemperature;
+    private int? currentWeatherCode;
+    private string? currentWeatherTime;
+
+    private List<PostalCodeEntry> postalCodes = new();
+
+    // Shared loading indicator.
+    private bool isLoading;
+
+    // Hourly station temperatures.
+    private List<StationTemperature>? temperatures;
+    private string? temperatureErrorMessage;
+    private bool showStationNames;
+    private DateTime selectedTime = CurrentDanishHour();
+
+    // Map and JavaScript interop.
+    private ElementReference mapElement;
+    private IJSObjectReference? mapModule;
+
+    // Prevent stale hourly requests from overwriting newer results.
+    private int loadVersion;
 
     protected override async Task OnInitializedAsync()
     {
-        // Simulate asynchronous loading to demonstrate streaming rendering
-        await Task.Delay(500);
-
-        var startDate = DateOnly.FromDateTime(DateTime.Now);
-        var summaries = new[] { "Freezing", "Bracing", "Chilly", "Cool", "Mild", "Warm", "Balmy", "Hot", "Sweltering", "Scorching" };
-        forecasts = Enumerable.Range(1, 5).Select(index => new WeatherForecast
-        {
-            Date = startDate.AddDays(index),
-            TemperatureC = Random.Shared.Next(-20, 55),
-            Summary = summaries[Random.Shared.Next(summaries.Length)]
-        }).ToArray();
+        await LoadPostalCodesAsync();
     }
 
-    private class WeatherForecast
+    protected override async Task OnParametersSetAsync()
     {
-        public DateOnly Date { get; set; }
-        public int TemperatureC { get; set; }
-        public string? Summary { get; set; }
-        public int TemperatureF => 32 + (int)(TemperatureC / 0.5556);
+        if (!string.IsNullOrWhiteSpace(FavoriteName) && FavoriteLatitude is >= -90 and <= 90 && FavoriteLongitude is >= -180 and <= 180)
+        {
+            searchText = FavoriteName;
+            useFavorite = true;
+            await SearchAsync();
+        }
+    }
+
+    private async Task LoadPostalCodesAsync()
+    {
+        var filePath = Path.Combine(
+            Environment.WebRootPath,
+            "data",
+            "postnumre.json");
+
+        try
+        {
+            if (!File.Exists(filePath))
+            {
+                errorMessage = "Filen med danske postnumre blev ikke fundet.";
+                return;
+            }
+
+            var json = await File.ReadAllTextAsync(filePath);
+
+            postalCodes =
+                JsonSerializer.Deserialize<List<PostalCodeEntry>>(
+                    json,
+                    new JsonSerializerOptions
+                    {
+                        PropertyNameCaseInsensitive = true
+                    })
+                ?? new List<PostalCodeEntry>();
+        }
+        catch (Exception)
+        {
+            errorMessage = "Der opstod en fejl ved indlæsning af postnumre.";
+        }
+    }
+
+    private async Task HandleKeyDown(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter")
+        {
+            await SearchAsync();
+        }
+    }
+
+    private async Task SearchAsync()
+    {
+        var query = searchText.Trim();
+
+        if (string.IsNullOrEmpty(query) || isLoading)
+        {
+            return;
+        }
+
+        isLoading = true;
+        errorMessage = null;
+        location = null;
+        forecasts = null;
+        currentTemperature = null;
+        currentWeatherCode = null;
+        currentWeatherTime = null;
+
+        try
+        {
+            WeatherSearchResult result;
+
+            if (useFavorite)
+            {
+                useFavorite = false;
+                var place = new GeocodingResult { Name = FavoriteName!, Latitude = FavoriteLatitude!.Value, Longitude = FavoriteLongitude!.Value, Country = FavoriteCountry, Region = FavoriteRegion };
+                result = await OpenMeteo.SearchPlaceAsync(place);
+            }
+            else
+            {
+                result = await OpenMeteo.SearchAsync(query, postalCodes);
+            }
+
+            errorMessage = result.ErrorMessage;
+            location = result.Location;
+            forecasts = result.Forecasts;
+            currentTemperature = result.Current?.Temperature;
+            currentWeatherCode = result.Current?.WeatherCode;
+            currentWeatherTime = result.Current?.Time;
+        }
+        finally
+        {
+            isLoading = false;
+        }
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender)
+        {
+            return;
+        }
+
+        try
+        {
+            mapModule = await JS.InvokeAsync<IJSObjectReference>(
+                "import",
+                "./js/weatherMap.js");
+
+            await mapModule.InvokeVoidAsync("init", mapElement);
+            await LoadTemperaturesAsync();
+        }
+        catch (JSDisconnectedException)
+        {
+            // The Blazor circuit has disconnected.
+        }
+        catch (JSException)
+        {
+            temperatureErrorMessage =
+                "Vejrkortet kunne ikke indlæses.";
+            await InvokeAsync(StateHasChanged);
+        }
+    }
+
+    private async Task ChangeHourAsync(int hours)
+    {
+        var newTime = selectedTime.AddHours(hours);
+
+        if (newTime > CurrentDanishHour())
+        {
+            newTime = CurrentDanishHour();
+        }
+
+        selectedTime = newTime;
+        await LoadTemperaturesAsync();
+    }
+
+    private async Task ShowLatestAsync()
+    {
+        selectedTime = CurrentDanishHour();
+        await LoadTemperaturesAsync();
+    }
+
+    private async Task LoadTemperaturesAsync()
+    {
+        // Normalize the selected time to a whole hour.
+        selectedTime = new DateTime(
+            selectedTime.Year,
+            selectedTime.Month,
+            selectedTime.Day,
+            selectedTime.Hour,
+            0,
+            0);
+
+        if (selectedTime > CurrentDanishHour())
+        {
+            selectedTime = CurrentDanishHour();
+        }
+
+        var version = ++loadVersion;
+
+        isLoading = true;
+        temperatureErrorMessage = null;
+
+        try
+        {
+            // Resolve daylight-saving transitions safely.
+            var (at, local) = ResolveDanishTime(selectedTime);
+            selectedTime = local;
+
+            var result = await Api.GetDenmarkTemperaturesAsync(at);
+
+            if (version != loadVersion)
+            {
+                return;
+            }
+
+            temperatures = result;
+        }
+        catch (Exception)
+        {
+            if (version != loadVersion)
+            {
+                return;
+            }
+
+            temperatures = null;
+            temperatureErrorMessage =
+                "Temperaturmålingerne kunne ikke hentes. Prøv igen senere.";
+        }
+        finally
+        {
+            if (version == loadVersion)
+            {
+                isLoading = false;
+            }
+        }
+
+        if (version == loadVersion)
+        {
+            await UpdateMapStationsAsync();
+        }
+    }
+
+    private async Task UpdateMapStationsAsync()
+    {
+        if (mapModule is null)
+        {
+            return;
+        }
+
+        var stations = (temperatures ?? new List<StationTemperature>())
+            .Select(s =>
+            {
+                var observed = ToDanishTime(s.ObservedFrom);
+
+                return new
+                {
+                    s.Name,
+                    s.Latitude,
+                    s.Longitude,
+                    Label = $"{RoundTemperature(s.TemperatureCelsius)}°",
+                    Details =
+                        $"{s.TemperatureCelsius:F1} °C, " +
+                        $"{FormatTime(observed)}–{FormatTime(observed.AddHours(1))}",
+                    Color = TemperatureColor(s.TemperatureCelsius)
+                };
+            });
+
+        try
+        {
+            await mapModule.InvokeVoidAsync("setStations", stations);
+            await mapModule.InvokeVoidAsync(
+                "setShowNames",
+                showStationNames);
+        }
+        catch (JSDisconnectedException)
+        {
+            // The Blazor circuit has disconnected.
+        }
+        catch (JSException)
+        {
+            temperatureErrorMessage =
+                "Vejrkortet kunne ikke opdateres.";
+        }
+    }
+
+    private async Task UpdateShowNamesAsync()
+    {
+        if (mapModule is null)
+        {
+            return;
+        }
+
+        try
+        {
+            await mapModule.InvokeVoidAsync(
+                "setShowNames",
+                showStationNames);
+        }
+        catch (JSDisconnectedException)
+        {
+            // The Blazor circuit has disconnected.
+        }
+        catch (JSException)
+        {
+            temperatureErrorMessage =
+                "Stationsnavnene kunne ikke opdateres.";
+        }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        // Invalidate any outstanding hourly request.
+        loadVersion++;
+
+        if (mapModule is null)
+        {
+            return;
+        }
+
+        try
+        {
+            await mapModule.InvokeVoidAsync("dispose");
+            await mapModule.DisposeAsync();
+        }
+        catch (JSDisconnectedException)
+        {
+            // The circuit is already gone.
+        }
+        catch (JSException)
+        {
+            // JavaScript cleanup is no longer available.
+        }
     }
 }
