@@ -39,6 +39,7 @@ builder.Services.AddHttpClient<Api>(client =>
         )
     );
 });
+builder.Services.AddHttpClient<OpenMeteoService>();
 
 // ===== Cookie Authentication =====
 
@@ -69,7 +70,7 @@ builder.Services.AddCascadingAuthenticationState();
 
 // ===== User and Favorites Database =====
 
-builder.Services.AddScoped<UserRepository>();
+builder.Services.AddScoped<IUserRepository, UserRepository>();
 builder.Services.AddScoped<FavoriteRepository>();
 
 builder.Services.AddScoped<
@@ -83,6 +84,10 @@ builder.Services.AddRateLimiter(options =>
 {
     options.RejectionStatusCode =
         StatusCodes.Status429TooManyRequests;
+
+    // Skriv en besked, så UseStatusCodePagesWithReExecute ikke erstatter svaret med "Not Found"-siden.
+    options.OnRejected = (context, cancellationToken) => new ValueTask(
+        context.HttpContext.Response.WriteAsync("For mange forsøg. Vent lidt, og prøv igen.", cancellationToken));
 
     options.AddPolicy(
         "accounts",
