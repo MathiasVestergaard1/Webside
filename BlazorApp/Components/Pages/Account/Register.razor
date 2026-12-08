@@ -1,8 +1,8 @@
 @page "/register"
 @* HTTP GET /register: Vis formularen til oprettelse. *@
 
-<PageTitle>Opret bruger</PageTitle>
-<h1>Opret bruger</h1>
+<PageTitle>Opret ny bruger</PageTitle>
+<h1>Opret ny bruger</h1>
 <AccountMessage Error="@Error" />
 @* HTTP POST /account/register: Send oplysningerne om den nye bruger. *@
 <form method="post" action="/account/register" data-enhance="false" class="account-form">
@@ -23,7 +23,7 @@
         <label for="confirmPassword" class="form-label">Gentag password</label>
         <input id="confirmPassword" name="confirmPassword" type="password" class="form-control" autocomplete="new-password" minlength="12" maxlength="128" required />
     </div>
-    <button class="btn btn-primary" type="submit">Opret bruger</button>
+    <button class="btn btn-primary" type="submit">Opret ny bruger</button>
 </form>
 <p class="mt-3">Har du allerede en bruger? Log ind i toppen.</p>
 
